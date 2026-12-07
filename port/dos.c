@@ -485,6 +485,39 @@ static int int31(ctx_t *c)
     return 0;
 }
 
+/* The BIOS keyboard (int 16h). The game reads it while its own keyboard handler is off: EditText (every name entry: seasons,
+ * users, created players, passwords) calls RemoveKeyboardHandler, and BiosKeyFunc is then BiosKeyCall (int 16h). The keys the
+ * host sends while no game handler is on IRQ 1 are kept here as BIOS words (scan code << 8 | character). A queue of one writer
+ * (the main thread, input.c key_xt) and one reader (the game thread). */
+static uint16_t bk_q[32];
+static volatile unsigned bk_head, bk_tail;
+static volatile int bk_shift;
+void dos_bios_key(int xt, int down)
+{
+    static const char lo[0x3A] = "\0\x1b" "1234567890-=" "\b\t" "qwertyuiop[]" "\r\0" "asdfghjkl;'`" "\0\\" "zxcvbnm,./" "\0*\0 ";
+    static const char hi[0x3A] = "\0\x1b" "!@#$%^&*()_+" "\b\t" "QWERTYUIOP{}" "\r\0" "ASDFGHJKL:\"~" "\0|" "ZXCVBNM<>?" "\0*\0 ";
+    int sc = xt & 0x7F, ext = xt & 0x100;
+    if (!ext && (sc == 0x2A || sc == 0x36)) { bk_shift = down ? bk_shift | (sc == 0x2A ? 2 : 1) : bk_shift & ~(sc == 0x2A ? 2 : 1); return; }
+    if (!down || (pm_vec[9].off && pm_vec[9].off != (uint32_t)(uintptr_t)old_vector_stub)) return;   /* (the game's own handler has the keys) */
+    int ch = !ext && sc < 0x3A ? (bk_shift ? hi : lo)[sc] : 0;
+    if (ext && sc == 0x1C) ch = '\r';
+    if (bk_head - bk_tail >= 32) return;
+    bk_q[bk_head % 32] = (uint16_t)(sc << 8 | (ch & 0xFF));
+    bk_head++;
+}
+static int int16(ctx_t *c)
+{
+    int ah = (R(c, EAX) >> 8) & 0xFF, any = bk_head != bk_tail;
+    if (ah == 0x00 || ah == 0x10) { R(c, EAX) &= ~0xFFFFu; if (any) { R(c, EAX) |= bk_q[bk_tail % 32]; bk_tail++; } }
+    else if (ah == 0x01 || ah == 0x11) {
+        R(c, EAX) &= ~0xFFFFu;
+        if (any) { R(c, EAX) |= bk_q[bk_tail % 32]; R(c, EFL) &= ~0x40u; } else R(c, EFL) |= 0x40u;   /* ZF: no key waiting */
+    }
+    else if (ah == 0x02 || ah == 0x12) R(c, EAX) = (R(c, EAX) & ~0xFFu) | (bk_shift & 3);
+    else R(c, EAX) &= ~0xFFFFu;
+    return 1;
+}
+
 static int int21(ctx_t *c)
 {
     char path[1100];
@@ -641,7 +674,7 @@ int dos_int(ctx_t *c, int vec)
     else if (vec == 0x31) ok = int31(c);
     else if (vec == 0x10) ok = video_int10(c);
     else if (vec == 0x33) ok = input_mouse(c);
-    else if (vec == 0x16) { R(c, EAX) &= ~0xFFFFu; ok = 1; }
+    else if (vec == 0x16) ok = int16(c);
     else if (vec == 0x2F) ok = mscdex_int2f(c);
     if (!ok) backtrace_hint(c);
     if (!ok) fprintf(stderr, "unhandled int %02xh ax=%04x bx=%08x cx=%08x dx=%08x\n", vec, (unsigned)AX(c), (unsigned)R(c, EBX), (unsigned)R(c, ECX), (unsigned)R(c, EDX));

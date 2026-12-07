@@ -3,7 +3,7 @@
 #include "bindings.h"
 #include <SDL.h>
 
-struct bindings bind;
+struct bindings key_bind;
 
 static const char *names[NACT] = { "up", "down", "left", "right", "pass", "shoot", "hold", "numbers",
                                    "home1", "home2", "home3", "home4", "away1", "away2", "away3", "away4", "pause", "replay" };
@@ -29,7 +29,7 @@ void bindings_load(void)
 {
     char path[1100], line[256], *base = SDL_GetBasePath();
     FILE *f;
-    bindings_defaults(&bind);
+    bindings_defaults(&key_bind);
     snprintf(path, sizeof path, "%s%s", base ? base : "", "hockey97-win32.ini");
     SDL_free(base);
     f = fopen(path, "r");
@@ -44,15 +44,15 @@ void bindings_load(void)
         for (a = 0; a < NACT; a++) {
             char key[48];
             snprintf(key, sizeof key, "kb_%s", names[a]);
-            if (!strcmp(k, key)) bind.kb[a] = val;
+            if (!strcmp(k, key)) key_bind.kb[a] = val;
             snprintf(key, sizeof key, "joy1_%s", names[a]);
-            if (!strcmp(k, key)) bind.joy[0][a] = val;
+            if (!strcmp(k, key)) key_bind.joy[0][a] = val;
             snprintf(key, sizeof key, "joy2_%s", names[a]);
-            if (!strcmp(k, key)) bind.joy[1][a] = val;
+            if (!strcmp(k, key)) key_bind.joy[1][a] = val;
         }
-        if (!strcmp(k, "ms_pass")) bind.ms[0] = val;
-        else if (!strcmp(k, "ms_shoot")) bind.ms[1] = val;
-        else if (!strcmp(k, "ms_hold")) bind.ms[2] = val;
+        if (!strcmp(k, "ms_pass")) key_bind.ms[0] = val;
+        else if (!strcmp(k, "ms_shoot")) key_bind.ms[1] = val;
+        else if (!strcmp(k, "ms_hold")) key_bind.ms[2] = val;
     }
     fclose(f);
 }
@@ -63,10 +63,10 @@ void bindings_save(FILE *f)
     fprintf(f, "[input]\n; Which key, mouse button or controller button does what in a game (set from the Input bindings window). Keys are XT scan codes\n");
     fprintf(f, "; (hex, 0x100 added for the extended ones), mouse buttons are SDL numbers (1 left, 2 middle, 3 right, 4, 5), controller buttons are 0 none,\n");
     fprintf(f, "; 1 the default (pass: A or X, shoot: B or Y), or the SDL controller button plus 2 (20 and 21 are the triggers, plus 2).\n");
-    for (a = 0; a < NACT; a++) fprintf(f, "kb_%s=0x%X\n", names[a], bind.kb[a]);
-    fprintf(f, "ms_pass=%d\nms_shoot=%d\nms_hold=%d\n", bind.ms[0], bind.ms[1], bind.ms[2]);
-    for (a = 0; a < NACT; a++) if (a >= ACT_PASS) fprintf(f, "joy1_%s=%d\n", names[a], bind.joy[0][a]);
-    for (a = 0; a < NACT; a++) if (a >= ACT_PASS) fprintf(f, "joy2_%s=%d\n", names[a], bind.joy[1][a]);
+    for (a = 0; a < NACT; a++) fprintf(f, "kb_%s=0x%X\n", names[a], key_bind.kb[a]);
+    fprintf(f, "ms_pass=%d\nms_shoot=%d\nms_hold=%d\n", key_bind.ms[0], key_bind.ms[1], key_bind.ms[2]);
+    for (a = 0; a < NACT; a++) if (a >= ACT_PASS) fprintf(f, "joy1_%s=%d\n", names[a], key_bind.joy[0][a]);
+    for (a = 0; a < NACT; a++) if (a >= ACT_PASS) fprintf(f, "joy2_%s=%d\n", names[a], key_bind.joy[1][a]);
 }
 
 /* The keys the game sees for a physical key during a game. An action's game key is sent for the key bound to it; the game's own key of an action
@@ -76,22 +76,22 @@ int bindings_kb(int xt, int *out)
 {
     int a, n = 0, matched = 0;
     for (a = 0; a < NACT; a++) {
-        if (!bind.kb[a] || bind.kb[a] != xt) continue;
+        if (!key_bind.kb[a] || key_bind.kb[a] != xt) continue;
         matched = 1;
         if (a == ACT_HOLD) { out[n++] = 0x38; out[n++] = 0x39; }
         else if (n < 4) out[n++] = defkeys[a];
     }
     if (matched) return n;
     for (a = 0; a < NACT; a++)
-        if (a != ACT_HOLD && bind.kb[a] != defkeys[a] && (defkeys[a] & 0xFF) == (xt & 0xFF)) return 0;
+        if (a != ACT_HOLD && key_bind.kb[a] != defkeys[a] && (defkeys[a] & 0xFF) == (xt & 0xFF)) return 0;
     return -1;
 }
 
 int bindings_mouse(const unsigned char *down)
 {
     int bits = 0;
-    if (bind.ms[0] && down[bind.ms[0]]) bits |= 1;
-    if (bind.ms[1] && down[bind.ms[1]]) bits |= 2;
-    if (bind.ms[2] && down[bind.ms[2]]) bits |= 3;
+    if (key_bind.ms[0] && down[key_bind.ms[0]]) bits |= 1;
+    if (key_bind.ms[1] && down[key_bind.ms[1]]) bits |= 2;
+    if (key_bind.ms[2] && down[key_bind.ms[2]]) bits |= 3;
     return bits;
 }

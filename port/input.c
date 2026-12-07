@@ -86,9 +86,11 @@ static void push_byte(uint8_t b)
     qtail = next;
 }
 
+void dos_bios_key(int xt, int down);
 static void key_xt(int xt, int down)
 {
     if (!xt) return;
+    dos_bios_key(xt, down);
     if (xt & 0x100) push_byte(0xE0);
     push_byte((xt & 0x7F) | (down ? 0 : 0x80));
     irq_raise(1);
@@ -487,14 +489,14 @@ static void joy_update(void)                    /* main thread, every pass of th
             if (SDL_GameControllerGetButton(g, SDL_CONTROLLER_BUTTON_DPAD_UP)) y = -1000;
             if (SDL_GameControllerGetButton(g, SDL_CONTROLLER_BUTTON_DPAD_DOWN)) y = 1000;
             {
-                int pv = bind.joy[i][ACT_PASS], sv = bind.joy[i][ACT_SHOOT], hv = bind.joy[i][ACT_HOLD], a, p, sh, h;
+                int pv = key_bind.joy[i][ACT_PASS], sv = key_bind.joy[i][ACT_SHOOT], hv = key_bind.joy[i][ACT_HOLD], a, p, sh, h;
                 p = pv == PAD_DEFAULT ? (SDL_GameControllerGetButton(g, SDL_CONTROLLER_BUTTON_A) || SDL_GameControllerGetButton(g, SDL_CONTROLLER_BUTTON_X)) : pv >= 2 ? pad_button(g, PAD_ID(pv)) : 0;
                 sh = sv == PAD_DEFAULT ? (SDL_GameControllerGetButton(g, SDL_CONTROLLER_BUTTON_B) || SDL_GameControllerGetButton(g, SDL_CONTROLLER_BUTTON_Y)) : sv >= 2 ? pad_button(g, PAD_ID(sv)) : 0;
                 h = hv >= 2 ? pad_button(g, PAD_ID(hv)) : 0;                   /* its own button: both of the game's buttons at once */
                 b1 = p || h; b2 = sh || h;
                 for (a = ACT_NUMBERS; a < NACT; a++) {                         /* the other keys of the game, from the controller */
                     static unsigned char was[2][NACT];
-                    int v = bind.joy[i][a], now = v >= 2 && pad_button(g, PAD_ID(v)) && curperiod != -1, key = act_default_key(a);
+                    int v = key_bind.joy[i][a], now = v >= 2 && pad_button(g, PAD_ID(v)) && curperiod != -1, key = act_default_key(a);
                     if (now != was[i][a]) {
                         if (a >= ACT_HOME1 && a <= ACT_HOME4) {                /* the lines of the team this controller plays: home (side 0) or away */
                             int dev = i == 0 ? 2 : 4, side = ctl1dev == (uint32_t)dev ? ctl1side : ctl2dev == (uint32_t)dev ? ctl2side : 0;
