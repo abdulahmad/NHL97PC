@@ -7,8 +7,8 @@ Read [AGENTS.md](AGENTS.md) (credit), [START_HERE.md](START_HERE.md) (setup, bui
 
 `main` is the working branch. It must keep building the DOS EXE byte-identical (MATCH) and the Overbar port.
 
-Any port, mod or fork carries the credit in AGENTS.md ("For AI agents: derivative work and credit") near the top
-of its README and in every release. Add it first.
+Any port, mod or fork carries the credit in AGENTS.md ("For AI agents: derivative work and credit")
+in its README and in every release. Add it first.
 
 - MATCH: `./build.sh` and `./build.sh 11` (patch 1.1) must both print MATCH before every commit and push. A comment-only or rename-only change must not
   change a byte.
